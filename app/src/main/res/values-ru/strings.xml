@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Судоку</string>
+    <string name="new_game">Новая игра</string>
+    <string name="choose_difficulty">Выберите сложность</string>
+    <string name="difficulty_easy">Лёгкая</string>
+    <string name="difficulty_medium">Средняя</string>
+    <string name="difficulty_hard">Сложная</string>
+    <string name="difficulty_expert">Эксперт</string>
+    <string name="mistakes">Ошибки: %1$d</string>
+    <string name="undo">Отмена</string>
+    <string name="erase">Стереть</string>
+    <string name="notes">Заметки</string>
+    <string name="hint">Подсказка</string>
+    <string name="solved_title">Решено!</string>
+    <string name="solved_message">Ошибок: %1$d, подсказок: %2$d</string>
+    <string name="ok">ОК</string>
+    <string name="cancel">Отмена</string>
+</resources>
