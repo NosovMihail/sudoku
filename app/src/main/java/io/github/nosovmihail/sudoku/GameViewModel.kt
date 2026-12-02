@@ -41,6 +41,7 @@ class GameViewModel : ViewModel() {
     fun undo() = update { it.undo() }
     fun hint() = update { it.hint() }
     fun toggleNotes() = update { it.toggleNotesMode() }
+    fun quickNotes() = update { it.quickNotes() }
 
     private fun update(block: (GameState) -> GameState) {
         _state.update { current -> current?.let(block) }

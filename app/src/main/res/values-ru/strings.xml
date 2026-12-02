@@ -11,6 +11,7 @@
     <string name="undo">Отмена</string>
     <string name="erase">Стереть</string>
     <string name="notes">Заметки</string>
+    <string name="quick_notes">Быстрые заметки</string>
     <string name="hint">Подсказка</string>
     <string name="solved_title">Решено!</string>
     <string name="solved_message">Ошибок: %1$d, подсказок: %2$d</string>

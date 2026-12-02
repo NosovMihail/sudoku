@@ -64,6 +64,63 @@ class SudokuLogicTest {
         assertEquals(start.values, after.undo().values)
     }
 
+    private fun newGame(seed: Int) =
+        GameState.new(Difficulty.MEDIUM, Generator.generate(Difficulty.MEDIUM, Random(seed)))
+
+    @Test
+    fun noteContradictingTheBoardIsRejected() {
+        val start = newGame(11)
+        val cell = start.values.indices.first { start.values[it] == 0 }
+        // A digit that already stands in the cell's row/column/box.
+        val clash = start.values.indices
+            .first { it != cell && start.values[it] != 0 && GameState.sameUnit(cell, it) }
+            .let { start.values[it] }
+
+        val after = start.select(cell).toggleNotesMode().input(clash)
+        assertEquals(0, after.notes[cell])
+        assertTrue("rejected note must not create an undo step", after.history.isEmpty())
+    }
+
+    @Test
+    fun possibleNoteCanBeAddedAndRemoved() {
+        val start = newGame(12)
+        val cell = start.values.indices.first { start.values[it] == 0 }
+        val digit = (1..9).first { (start.candidates(cell) and (1 shl it)) != 0 }
+
+        val added = start.select(cell).toggleNotesMode().input(digit)
+        assertEquals(1 shl digit, added.notes[cell])
+        assertEquals(0, added.input(digit).notes[cell])
+    }
+
+    @Test
+    fun quickNotesFillEveryEmptyCellWithItsCandidates() {
+        val start = newGame(13)
+        val filled = start.quickNotes()
+
+        for (i in 0 until 81) {
+            if (start.values[i] != 0) {
+                assertEquals("filled cell $i has no notes", 0, filled.notes[i])
+            } else {
+                assertEquals(start.candidates(i), filled.notes[i])
+                // The true digit is always among the candidates.
+                assertTrue((filled.notes[i] and (1 shl start.solution[i])) != 0)
+                // No digit that already stands in a peer cell.
+                for (j in 0 until 81) {
+                    if (j != i && start.values[j] != 0 && GameState.sameUnit(i, j)) {
+                        assertEquals(0, filled.notes[i] and (1 shl start.values[j]))
+                    }
+                }
+            }
+        }
+        assertEquals(start.notes, filled.undo().notes)
+    }
+
+    @Test
+    fun quickNotesTwiceDoesNotAddUndoSteps() {
+        val once = newGame(14).quickNotes()
+        assertEquals(once.history.size, once.quickNotes().history.size)
+    }
+
     @Test
     fun hintsEventuallySolveThePuzzle() {
         val puzzle = Generator.generate(Difficulty.EASY, Random(5))

@@ -25,6 +25,34 @@ data class GameState(
 
     fun toggleNotesMode(): GameState = copy(notesMode = !notesMode)
 
+    /**
+     * Bitmask (bit n = digit n) of digits that do not already stand correctly in the row, column
+     * or box of [index]. Wrong digits typed by the player are ignored, so a mistake never hides
+     * a real candidate.
+     */
+    fun candidates(index: Int): Int {
+        var used = 0
+        for (j in values.indices) {
+            if (j != index && values[j] != 0 && values[j] == solution[j] && sameUnit(index, j)) {
+                used = used or (1 shl values[j])
+            }
+        }
+        return ALL_DIGITS and used.inv()
+    }
+
+    /** Whether pressing [digit] in notes mode would change the notes of cell [index]. */
+    fun canNote(index: Int, digit: Int): Boolean {
+        val alreadyNoted = (notes[index] and (1 shl digit)) != 0
+        return alreadyNoted || (candidates(index) and (1 shl digit)) != 0
+    }
+
+    /** Fills every empty cell with all of its possible candidates (replaces existing notes). */
+    fun quickNotes(): GameState {
+        val newNotes = List(81) { i -> if (values[i] == 0) candidates(i) else 0 }
+        if (newNotes == notes) return this
+        return copy(notes = newNotes, history = history + Snapshot(values, notes))
+    }
+
     /** Whether the cell can still be edited (not a given and not already correct). */
     private fun editable(i: Int): Boolean = !givens[i] && values[i] != solution[i]
 
@@ -34,6 +62,8 @@ data class GameState(
 
         if (notesMode) {
             if (values[i] != 0) return this
+            // Removing an existing note is always allowed; adding one must not contradict the board.
+            if (!canNote(i, digit)) return this
             return copy(
                 notes = notes.with(i, notes[i] xor (1 shl digit)),
                 history = history + Snapshot(values, notes),
@@ -87,6 +117,8 @@ data class GameState(
     }
 
     companion object {
+        private const val ALL_DIGITS = 0x3FE // bits 1..9
+
         fun new(difficulty: Difficulty, puzzle: Puzzle) = GameState(
             difficulty = difficulty,
             givens = puzzle.givens.map { it != 0 },

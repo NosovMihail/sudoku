@@ -11,6 +11,7 @@
     <string name="undo">Undo</string>
     <string name="erase">Erase</string>
     <string name="notes">Notes</string>
+    <string name="quick_notes">Quick notes</string>
     <string name="hint">Hint</string>
     <string name="solved_title">Solved!</string>
     <string name="solved_message">Mistakes: %1$d, hints used: %2$d</string>

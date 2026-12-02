@@ -36,7 +36,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -84,6 +88,7 @@ fun SudokuScreen(viewModel: GameViewModel = viewModel()) {
                     onUndo = viewModel::undo,
                     onHint = viewModel::hint,
                     onToggleNotes = viewModel::toggleNotes,
+                    onQuickNotes = viewModel::quickNotes,
                 )
             }
         }
@@ -147,6 +152,7 @@ private fun GameContent(
     onUndo: () -> Unit,
     onHint: () -> Unit,
     onToggleNotes: () -> Unit,
+    onQuickNotes: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(difficultyName(state.difficulty), style = MaterialTheme.typography.titleMedium)
@@ -158,8 +164,11 @@ private fun GameContent(
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         ToolButton(stringResource(R.string.undo), enabled = state.history.isNotEmpty(), onClick = onUndo, modifier = Modifier.weight(1f))
         ToolButton(stringResource(R.string.erase), enabled = true, onClick = onErase, modifier = Modifier.weight(1f))
-        ToolButton(stringResource(R.string.notes), enabled = true, active = state.notesMode, onClick = onToggleNotes, modifier = Modifier.weight(1f))
         ToolButton(stringResource(R.string.hint), enabled = true, onClick = onHint, modifier = Modifier.weight(1f))
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ToolButton(stringResource(R.string.notes), enabled = true, active = state.notesMode, onClick = onToggleNotes, modifier = Modifier.weight(1f))
+        ToolButton(stringResource(R.string.quick_notes), enabled = true, onClick = onQuickNotes, modifier = Modifier.weight(1f))
     }
 
     NumberPad(state, onDigit)
@@ -184,17 +193,21 @@ private fun ToolButton(
 
 @Composable
 private fun NumberPad(state: GameState, onDigit: (Int) -> Unit) {
+    val cell = state.selected
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (digit in 1..9) {
             val done = state.countCorrect(digit) >= 9
+            // In notes mode a digit that already stands in the cell's row/column/box is not allowed.
+            val blockedNote = state.notesMode && cell != null && state.values[cell] == 0 && !state.canNote(cell, digit)
+            val enabled = !done && !blockedNote
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .height(52.dp)
-                    .alpha(if (done) 0.3f else 1f)
+                    .alpha(if (enabled) 1f else 0.3f)
                     .clip(RoundedCornerShape(8.dp))
                     .background(MaterialTheme.colorScheme.primaryContainer)
-                    .clickable(enabled = !done) { onDigit(digit) },
+                    .clickable(enabled = enabled) { onDigit(digit) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -266,7 +279,7 @@ private fun Cell(state: GameState, index: Int, onClick: () -> Unit, modifier: Mo
             val given = state.givens[index]
             Text(
                 text = value.toString(),
-                fontSize = 24.sp,
+                style = centeredText(24.sp),
                 fontWeight = if (given) FontWeight.Bold else FontWeight.Normal,
                 color = when {
                     given -> colors.onSurface
@@ -280,6 +293,20 @@ private fun Cell(state: GameState, index: Int, onClick: () -> Unit, modifier: Mo
     }
 }
 
+/**
+ * Text style without the extra font padding above/below the glyphs, so digits sit exactly
+ * in the middle of their box instead of slightly lower.
+ */
+private fun centeredText(size: TextUnit) = TextStyle(
+    fontSize = size,
+    lineHeight = size,
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+    lineHeightStyle = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Center,
+        trim = LineHeightStyle.Trim.Both,
+    ),
+)
+
 @Composable
 private fun NoteGrid(mask: Int) {
     Column(Modifier.fillMaxSize().padding(1.dp)) {
@@ -291,7 +318,7 @@ private fun NoteGrid(mask: Int) {
                         if ((mask and (1 shl digit)) != 0) {
                             Text(
                                 text = digit.toString(),
-                                fontSize = 9.sp,
+                                style = centeredText(10.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }

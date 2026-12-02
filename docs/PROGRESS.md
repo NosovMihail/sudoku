@@ -15,23 +15,25 @@ Status of the project as of 2026-12-02. Version `0.1.0` (first working prototype
 - `Solver.kt` - backtracking solver on bitmasks; picks the cell with the fewest candidates; can count solutions up to a limit.
 - `Generator.kt` - builds a full random solution, then removes cells one by one while keeping the solution unique. Difficulty is the number of clues: Easy 40, Medium 34, Hard 29, Expert 25.
 - `GameState.kt` - immutable game state: digit input, pencil notes, erase, undo, hints, mistake and hint counters, solved check. Placing a correct digit clears that digit from the notes of its row, column and box.
+  - Obviously wrong notes are rejected: a digit that already stands (correctly placed) in the cell's row, column or box cannot be noted (`canNote`). A rejected note does not create an undo step.
+  - Quick notes (`quickNotes`) fill every empty cell with its candidates, replacing existing notes, as one Undo step. Candidates are computed only from correctly placed digits, so a wrong digit from the player never hides a real candidate.
 
 ### App (`app/src/main/java/io/github/nosovmihail/sudoku/`)
 - `GameViewModel.kt` - holds the state, generates puzzles off the main thread.
-- `ui/SudokuScreen.kt` - Jetpack Compose UI: board, number pad (a digit is disabled once all 9 are placed), Undo / Erase / Notes / Hint buttons, new-game dialog with difficulty choice, win dialog.
+- `ui/SudokuScreen.kt` - Jetpack Compose UI: board, number pad (a digit is disabled once all 9 are placed), two rows of buttons (Undo / Erase / Hint, then Notes / Quick notes), new-game dialog with difficulty choice, win dialog.
 - `ui/Theme.kt` - Material 3 with dynamic colors (Android 12+), light and dark themes.
 - Localization: English and Russian.
 - No permissions in the manifest: the app does not use the network. No ads, no trackers.
 
 ### Verification
-- 5 unit tests (`SudokuLogicTest`) pass: valid solutions, unique solution for every difficulty, solver agrees with the generator, mistake counting, undo, hints solve the board.
+- 9 unit tests (`SudokuLogicTest`) pass: valid solutions, unique solution for every difficulty, solver agrees with the generator, mistake counting, undo, hints solve the board, wrong notes are rejected, notes can be added and removed, Quick notes fill all candidates and add one undo step only.
 - Debug APK builds (about 11.6 MB).
-- Installed and launched on a Nothing Phone (1), Android 15. Checked by hand: board rendering, cell selection and highlighting, digit input, wrong-digit marking, mistake counter, Undo becoming active. No crashes in logcat.
+- Installed and launched on a Nothing Phone (1), Android 15. Checked by hand: board rendering, cell selection and highlighting, digit input, wrong-digit marking, mistake counter, Undo becoming active, Notes mode (note digits and cell digits are vertically centered), Quick notes, blocked wrong notes (impossible digits are dimmed on the number pad). No crashes in logcat.
 
 ## Not done yet
 
 - Game is not saved: closing the app loses the current game.
-- Not checked on a device: Notes mode, Hint, New game dialog, win dialog.
+- Not checked on a device: Hint, New game dialog, win dialog.
 - Timer, statistics, settings (for example turning off mistake highlighting).
 - Contrast: the selected cell and a wrong digit are both reddish and hard to tell apart.
 - Layout leaves empty space at the bottom of tall screens.
