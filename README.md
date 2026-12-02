@@ -4,7 +4,7 @@ Free, open-source Sudoku game for Android. No ads, no trackers, no in-app purcha
 
 ## Status
 
-Early development.
+Early development. A playable prototype runs on Android. See [docs/PROGRESS.md](docs/PROGRESS.md) for what is done and what is planned.
 
 ## Tech stack
 
