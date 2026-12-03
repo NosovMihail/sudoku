@@ -7,6 +7,7 @@
     <string name="difficulty_medium">Средняя</string>
     <string name="difficulty_hard">Сложная</string>
     <string name="difficulty_expert">Эксперт</string>
+    <string name="difficulty_master">Мастер</string>
     <string name="mistakes">Ошибки: %1$d</string>
     <string name="undo">Отмена</string>
     <string name="erase">Стереть</string>

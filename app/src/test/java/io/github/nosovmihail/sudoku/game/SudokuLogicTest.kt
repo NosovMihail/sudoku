@@ -142,6 +142,25 @@ class SudokuLogicTest {
     }
 
     @Test
+    fun everyLevelNeedsExactlyItsTechniqueTier() {
+        for (difficulty in Difficulty.entries) {
+            for (seed in 1..5) {
+                val puzzle = Generator.generate(difficulty, Random(seed))
+                val tier = Grader.rate(puzzle.givens)
+                assertTrue("$difficulty seed=$seed tier=$tier", tier in difficulty.minTier..difficulty.maxTier)
+                assertEquals(1, Solver.countSolutions(puzzle.givens))
+            }
+        }
+    }
+
+    @Test
+    fun levelsGetHarderInOrder() {
+        val tiers = Difficulty.entries.map { Grader.rate(Generator.generate(it, Random(77)).givens) }
+        assertEquals(tiers.sorted(), tiers)
+        assertEquals(listOf(1, 1, 2, 3, 4), tiers)
+    }
+
+    @Test
     fun hintsEventuallySolveThePuzzle() {
         val puzzle = Generator.generate(Difficulty.EASY, Random(5))
         var state = GameState.new(Difficulty.EASY, puzzle)
