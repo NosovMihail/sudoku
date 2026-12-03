@@ -122,6 +122,26 @@ class SudokuLogicTest {
     }
 
     @Test
+    fun savedGameRoundTripsExactly() {
+        val start = newGame(21)
+        val cell = start.values.indices.first { start.values[it] == 0 }
+        val played = start.quickNotes().select(cell).input(start.solution[cell])
+            .toggleNotesMode().select(cell).input(1)
+        val restored = GameStateCodec.decode(GameStateCodec.encode(played))
+        assertEquals(played, restored)
+        assertTrue(played.history.isNotEmpty())
+    }
+
+    @Test
+    fun corruptSaveIsRejected() {
+        assertEquals(null, GameStateCodec.decode(""))
+        assertEquals(null, GameStateCodec.decode("v1;EASY;1"))
+        val good = GameStateCodec.encode(newGame(22))
+        assertEquals(null, GameStateCodec.decode(good.replace("v1", "v9")))
+        assertEquals(null, GameStateCodec.decode(good.take(good.length / 2)))
+    }
+
+    @Test
     fun hintsEventuallySolveThePuzzle() {
         val puzzle = Generator.generate(Difficulty.EASY, Random(5))
         var state = GameState.new(Difficulty.EASY, puzzle)

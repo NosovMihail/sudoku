@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +23,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -36,6 +40,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -162,13 +167,11 @@ private fun GameContent(
     Board(state, onSelect)
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ToolButton(stringResource(R.string.undo), enabled = state.history.isNotEmpty(), onClick = onUndo, modifier = Modifier.weight(1f))
-        ToolButton(stringResource(R.string.erase), enabled = true, onClick = onErase, modifier = Modifier.weight(1f))
-        ToolButton(stringResource(R.string.hint), enabled = true, onClick = onHint, modifier = Modifier.weight(1f))
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ToolButton(stringResource(R.string.notes), enabled = true, active = state.notesMode, onClick = onToggleNotes, modifier = Modifier.weight(1f))
-        ToolButton(stringResource(R.string.quick_notes), enabled = true, onClick = onQuickNotes, modifier = Modifier.weight(1f))
+        ToolButton(AppIcons.Undo, stringResource(R.string.undo), enabled = state.history.isNotEmpty(), onClick = onUndo, modifier = Modifier.weight(1f))
+        ToolButton(AppIcons.Erase, stringResource(R.string.erase), enabled = true, onClick = onErase, modifier = Modifier.weight(1f))
+        ToolButton(AppIcons.Hint, stringResource(R.string.hint), enabled = true, onClick = onHint, modifier = Modifier.weight(1f))
+        ToolButton(AppIcons.Pencil, stringResource(R.string.notes), enabled = true, active = state.notesMode, onClick = onToggleNotes, modifier = Modifier.weight(1f))
+        ToolButton(AppIcons.QuickNotes, stringResource(R.string.quick_notes), enabled = true, onClick = onQuickNotes, modifier = Modifier.weight(1f))
     }
 
     NumberPad(state, onDigit)
@@ -176,45 +179,70 @@ private fun GameContent(
 
 @Composable
 private fun ToolButton(
-    text: String,
+    icon: ImageVector,
+    description: String,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     active: Boolean = false,
 ) {
-    val content: @Composable () -> Unit = { Text(text, maxLines = 1, style = MaterialTheme.typography.labelMedium) }
-    val padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)
+    val padding = PaddingValues(0.dp)
+    val content: @Composable RowScope.() -> Unit = {
+        Icon(icon, contentDescription = description, modifier = Modifier.size(24.dp))
+    }
+    val size = modifier.height(48.dp)
     if (active) {
-        FilledTonalButton(onClick, modifier, enabled, contentPadding = padding) { content() }
+        FilledTonalButton(onClick, size, enabled, contentPadding = padding, content = content)
     } else {
-        OutlinedButton(onClick, modifier, enabled, contentPadding = padding) { content() }
+        OutlinedButton(onClick, size, enabled, contentPadding = padding, content = content)
     }
 }
 
 @Composable
 private fun NumberPad(state: GameState, onDigit: (Int) -> Unit) {
     val cell = state.selected
+    val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (digit in 1..9) {
-            val done = state.countCorrect(digit) >= 9
+            val remaining = 9 - state.countCorrect(digit)
+            val done = remaining <= 0
             // In notes mode a digit that already stands in the cell's row/column/box is not allowed.
             val blockedNote = state.notesMode && cell != null && state.values[cell] == 0 && !state.canNote(cell, digit)
             val enabled = !done && !blockedNote
+            val shape = RoundedCornerShape(8.dp)
+            // Notes mode looks different: tertiary colours, outline, smaller digit and a pencil badge.
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(52.dp)
+                    .height(60.dp)
                     .alpha(if (enabled) 1f else 0.3f)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .clip(shape)
+                    .background(if (state.notesMode) colors.tertiaryContainer else colors.primaryContainer)
+                    .then(if (state.notesMode) Modifier.border(1.5.dp, colors.tertiary, shape) else Modifier)
                     .clickable(enabled = enabled) { onDigit(digit) },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = digit.toString(),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
+                val onColor = if (state.notesMode) colors.onTertiaryContainer else colors.onPrimaryContainer
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = digit.toString(),
+                        style = if (state.notesMode) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                        color = onColor,
+                    )
+                    Text(
+                        text = remaining.coerceAtLeast(0).toString(),
+                        style = centeredText(11.sp),
+                        color = onColor.copy(alpha = 0.7f),
+                    )
+                }
+                if (state.notesMode) {
+                    Icon(
+                        AppIcons.Pencil,
+                        contentDescription = null,
+                        tint = onColor,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(2.dp).size(11.dp),
+                    )
+                }
             }
         }
     }
@@ -288,7 +316,8 @@ private fun Cell(state: GameState, index: Int, onClick: () -> Unit, modifier: Mo
                 },
             )
         } else if (state.notes[index] != 0) {
-            NoteGrid(state.notes[index])
+            val highlight = selected?.let { state.values[it] } ?: 0
+            NoteGrid(state.notes[index], highlight)
         }
     }
 }
@@ -308,7 +337,7 @@ private fun centeredText(size: TextUnit) = TextStyle(
 )
 
 @Composable
-private fun NoteGrid(mask: Int) {
+private fun NoteGrid(mask: Int, highlight: Int) {
     Column(Modifier.fillMaxSize().padding(1.dp)) {
         for (r in 0 until 3) {
             Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -316,10 +345,19 @@ private fun NoteGrid(mask: Int) {
                     val digit = r * 3 + c + 1
                     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                         if ((mask and (1 shl digit)) != 0) {
+                            val hit = digit == highlight
                             Text(
                                 text = digit.toString(),
                                 style = centeredText(10.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = if (hit) FontWeight.Bold else FontWeight.Normal,
+                                color = if (hit) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = if (hit) {
+                                    Modifier
+                                        .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(3.dp))
+                                        .padding(horizontal = 2.dp)
+                                } else {
+                                    Modifier
+                                },
                             )
                         }
                     }
