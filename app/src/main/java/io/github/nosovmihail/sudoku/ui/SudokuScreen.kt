@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,38 +66,46 @@ fun SudokuScreen(viewModel: GameViewModel = viewModel()) {
     var winDismissed by remember(state?.solution) { mutableStateOf(false) }
 
     Scaffold { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-                TextButton(onClick = { showNewGame = true }) { Text(stringResource(R.string.new_game)) }
+        BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+            val landscape = maxWidth > maxHeight
+            val header: @Composable () -> Unit = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
+                    TextButton(onClick = { showNewGame = true }) { Text(stringResource(R.string.new_game)) }
+                }
             }
-
             val s = state
-            if (s == null) {
-                CircularProgressIndicator(Modifier.padding(48.dp))
+            val actions = Actions(
+                onSelect = viewModel::select,
+                onDigit = viewModel::input,
+                onErase = viewModel::erase,
+                onUndo = viewModel::undo,
+                onHint = viewModel::hint,
+                onToggleNotes = viewModel::toggleNotes,
+                onQuickNotes = viewModel::quickNotes,
+            )
+            if (landscape && s != null) {
+                LandscapeGame(s, actions, header)
             } else {
-                GameContent(
-                    state = s,
-                    onSelect = viewModel::select,
-                    onDigit = viewModel::input,
-                    onErase = viewModel::erase,
-                    onUndo = viewModel::undo,
-                    onHint = viewModel::hint,
-                    onToggleNotes = viewModel::toggleNotes,
-                    onQuickNotes = viewModel::quickNotes,
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    header()
+                    if (s == null) {
+                        CircularProgressIndicator(Modifier.padding(48.dp))
+                    } else {
+                        PortraitGame(s, actions)
+                    }
+                }
             }
         }
     }
@@ -149,33 +160,62 @@ private fun difficultyName(d: Difficulty): String = stringResource(
     },
 )
 
+private class Actions(
+    val onSelect: (Int) -> Unit,
+    val onDigit: (Int) -> Unit,
+    val onErase: () -> Unit,
+    val onUndo: () -> Unit,
+    val onHint: () -> Unit,
+    val onToggleNotes: () -> Unit,
+    val onQuickNotes: () -> Unit,
+)
+
+/** Portrait: stats, board, tool row and number pad stacked in the parent column. */
 @Composable
-private fun GameContent(
-    state: GameState,
-    onSelect: (Int) -> Unit,
-    onDigit: (Int) -> Unit,
-    onErase: () -> Unit,
-    onUndo: () -> Unit,
-    onHint: () -> Unit,
-    onToggleNotes: () -> Unit,
-    onQuickNotes: () -> Unit,
-) {
+private fun ColumnScope.PortraitGame(state: GameState, actions: Actions) {
+    Stats(state)
+    Board(state, actions.onSelect, Modifier.fillMaxWidth().aspectRatio(1f))
+    Tools(state, actions)
+    NumberPad(state, actions.onDigit, columns = 9, buttonHeight = 60.dp)
+}
+
+/** Landscape: the board takes the full height on the left, controls sit in a column beside it. */
+@Composable
+private fun LandscapeGame(state: GameState, actions: Actions, header: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Board(state, actions.onSelect, Modifier.fillMaxHeight().aspectRatio(1f))
+        Column(
+            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+        ) {
+            header()
+            Stats(state)
+            Tools(state, actions)
+            NumberPad(state, actions.onDigit, columns = 3, buttonHeight = 52.dp)
+        }
+    }
+}
+
+@Composable
+private fun Stats(state: GameState) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(difficultyName(state.difficulty), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.mistakes, state.mistakes), style = MaterialTheme.typography.titleMedium)
     }
+}
 
-    Board(state, onSelect)
-
+@Composable
+private fun Tools(state: GameState, actions: Actions) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ToolButton(AppIcons.Undo, stringResource(R.string.undo), enabled = state.history.isNotEmpty(), onClick = onUndo, modifier = Modifier.weight(1f))
-        ToolButton(AppIcons.Erase, stringResource(R.string.erase), enabled = true, onClick = onErase, modifier = Modifier.weight(1f))
-        ToolButton(AppIcons.Hint, stringResource(R.string.hint), enabled = true, onClick = onHint, modifier = Modifier.weight(1f))
-        ToolButton(AppIcons.Pencil, stringResource(R.string.notes), enabled = true, active = state.notesMode, onClick = onToggleNotes, modifier = Modifier.weight(1f))
-        ToolButton(AppIcons.QuickNotes, stringResource(R.string.quick_notes), enabled = true, onClick = onQuickNotes, modifier = Modifier.weight(1f))
+        ToolButton(AppIcons.Undo, stringResource(R.string.undo), enabled = state.history.isNotEmpty(), onClick = actions.onUndo, modifier = Modifier.weight(1f))
+        ToolButton(AppIcons.Erase, stringResource(R.string.erase), enabled = true, onClick = actions.onErase, modifier = Modifier.weight(1f))
+        ToolButton(AppIcons.Hint, stringResource(R.string.hint), enabled = true, onClick = actions.onHint, modifier = Modifier.weight(1f))
+        ToolButton(AppIcons.Pencil, stringResource(R.string.notes), enabled = true, active = state.notesMode, onClick = actions.onToggleNotes, modifier = Modifier.weight(1f))
+        ToolButton(AppIcons.QuickNotes, stringResource(R.string.quick_notes), enabled = true, onClick = actions.onQuickNotes, modifier = Modifier.weight(1f))
     }
-
-    NumberPad(state, onDigit)
 }
 
 @Composable
@@ -200,62 +240,66 @@ private fun ToolButton(
 }
 
 @Composable
-private fun NumberPad(state: GameState, onDigit: (Int) -> Unit) {
-    val cell = state.selected
-    val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (digit in 1..9) {
-            val remaining = 9 - state.countCorrect(digit)
-            val done = remaining <= 0
-            // In notes mode a digit that already stands in the cell's row/column/box is not allowed.
-            val blockedNote = state.notesMode && cell != null && state.values[cell] == 0 && !state.canNote(cell, digit)
-            val enabled = !done && !blockedNote
-            val shape = RoundedCornerShape(8.dp)
-            // Notes mode looks different: tertiary colours, outline, smaller digit and a pencil badge.
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(60.dp)
-                    .alpha(if (enabled) 1f else 0.3f)
-                    .clip(shape)
-                    .background(if (state.notesMode) colors.tertiaryContainer else colors.primaryContainer)
-                    .then(if (state.notesMode) Modifier.border(1.5.dp, colors.tertiary, shape) else Modifier)
-                    .clickable(enabled = enabled) { onDigit(digit) },
-                contentAlignment = Alignment.Center,
-            ) {
-                val onColor = if (state.notesMode) colors.onTertiaryContainer else colors.onPrimaryContainer
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = digit.toString(),
-                        style = if (state.notesMode) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
-                        color = onColor,
-                    )
-                    Text(
-                        text = remaining.coerceAtLeast(0).toString(),
-                        style = centeredText(11.sp),
-                        color = onColor.copy(alpha = 0.7f),
-                    )
-                }
-                if (state.notesMode) {
-                    Icon(
-                        AppIcons.Pencil,
-                        contentDescription = null,
-                        tint = onColor,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(2.dp).size(11.dp),
-                    )
-                }
+private fun NumberPad(state: GameState, onDigit: (Int) -> Unit, columns: Int, buttonHeight: Dp) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (rowDigits in (1..9).chunked(columns)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (digit in rowDigits) DigitKey(state, digit, onDigit, buttonHeight, Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun Board(state: GameState, onSelect: (Int) -> Unit) {
+private fun DigitKey(state: GameState, digit: Int, onDigit: (Int) -> Unit, buttonHeight: Dp, modifier: Modifier) {
+    val cell = state.selected
+    val colors = MaterialTheme.colorScheme
+    val remaining = 9 - state.countCorrect(digit)
+    val done = remaining <= 0
+    // In notes mode a digit that already stands in the cell's row/column/box is not allowed.
+    val blockedNote = state.notesMode && cell != null && state.values[cell] == 0 && !state.canNote(cell, digit)
+    val enabled = !done && !blockedNote
+    val shape = RoundedCornerShape(8.dp)
+    // Notes mode looks different: tertiary colours, outline, smaller digit and a pencil badge.
+    Box(
+        modifier = modifier
+            .height(buttonHeight)
+            .alpha(if (enabled) 1f else 0.3f)
+            .clip(shape)
+            .background(if (state.notesMode) colors.tertiaryContainer else colors.primaryContainer)
+            .then(if (state.notesMode) Modifier.border(1.5.dp, colors.tertiary, shape) else Modifier)
+            .clickable(enabled = enabled) { onDigit(digit) },
+        contentAlignment = Alignment.Center,
+    ) {
+        val onColor = if (state.notesMode) colors.onTertiaryContainer else colors.onPrimaryContainer
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = digit.toString(),
+                style = if (state.notesMode) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                color = onColor,
+            )
+            Text(
+                text = remaining.coerceAtLeast(0).toString(),
+                style = centeredText(11.sp),
+                color = onColor.copy(alpha = 0.7f),
+            )
+        }
+        if (state.notesMode) {
+            Icon(
+                AppIcons.Pencil,
+                contentDescription = null,
+                tint = onColor,
+                modifier = Modifier.align(Alignment.TopEnd).padding(2.dp).size(11.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Board(state: GameState, onSelect: (Int) -> Unit, modifier: Modifier) {
     val lineColor = MaterialTheme.colorScheme.outline
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(1f)
+        modifier = modifier
             .border(2.dp, lineColor)
             .drawWithContent {
                 drawContent()

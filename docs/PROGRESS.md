@@ -22,6 +22,7 @@ Status of the project as of 2026-12-03. Version `0.1.0` (first working prototype
 ### App (`app/src/main/java/io/github/nosovmihail/sudoku/`)
 - `GameViewModel.kt` - holds the state, generates puzzles off the main thread.
 - `ui/SudokuScreen.kt` - Jetpack Compose UI: board, number pad (a digit is disabled once all 9 are placed), one row of icon buttons (Undo, Erase, Hint, Notes, Quick notes; icons are drawn from path data in `ui/Icons.kt`, no icon library), new-game dialog with difficulty choice, win dialog.
+  - Portrait: everything stacked in a scrolling column. Landscape: the board takes the full height on the left; title, mistakes, tool buttons and a 3x3 digit pad sit in a column on the right, so the whole game fits without scrolling.
   - Selecting a cell with a digit highlights the same digit on the board and inside the pencil notes of other cells.
   - Number pad shows how many of each digit are still left to place. In notes mode the pad changes look (tertiary colours, outline, smaller digit, pencil badge).
 - `game/GameStateCodec.kt` - plain-text save format; `GameViewModel` writes the game to `filesDir/game.txt` on every change and restores it on start (a finished or corrupt save starts a new game).
@@ -32,7 +33,7 @@ Status of the project as of 2026-12-03. Version `0.1.0` (first working prototype
 ### Verification
 - 13 unit tests (`SudokuLogicTest`) pass: valid solutions, unique solution for every difficulty, solver agrees with the generator, mistake counting, undo, hints solve the board, every level needs exactly its technique tier and levels get harder in order, wrong notes are rejected, notes can be added and removed, Quick notes fill all candidates and add one undo step only, a saved game round-trips exactly, corrupt saves are rejected.
 - Debug APK builds (about 11.6 MB).
-- Installed and launched on a Nothing Phone (1), Android 15. Checked by hand: the new-game dialog lists five levels and a Master game generates instantly; board rendering, cell selection and highlighting, digit input, wrong-digit marking, mistake counter, Undo becoming active, Notes mode (note digits and cell digits are vertically centered), Quick notes, blocked wrong notes (impossible digits are dimmed on the number pad), note highlighting, icons, remaining-digit counters, game restored after a restart. No crashes in logcat.
+- Installed and launched on a Nothing Phone (1), Android 15. Checked by hand: landscape layout (board and all buttons fit), portrait unchanged, the new-game dialog lists five levels and a Master game generates instantly; board rendering, cell selection and highlighting, digit input, wrong-digit marking, mistake counter, Undo becoming active, Notes mode (note digits and cell digits are vertically centered), Quick notes, blocked wrong notes (impossible digits are dimmed on the number pad), note highlighting, icons, remaining-digit counters, game restored after a restart. No crashes in logcat.
 
 ## Not done yet
 
